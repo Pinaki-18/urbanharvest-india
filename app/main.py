@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -7,10 +7,16 @@ from pathlib import Path
 import os, json, uuid
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.errors import UniqueViolation
+from pwdlib import PasswordHash
+import jwt
 from datetime import datetime, date, timedelta
 
 ROOT = Path(__file__).resolve().parent
 DATABASE_URL = os.environ.get("DATABASE_URL")
+JWT_SECRET = os.environ.get("JWT_SECRET")
+AUTH_COOKIE = "uh_session"
+password_hash = PasswordHash.recommended()
 STATIC = ROOT / "static"
 
 app = FastAPI(title="UrbanHarvest India API", version="0.1.0",
@@ -60,6 +66,14 @@ def init_db():
             harvest_date TEXT, notes TEXT
         )""")
 init_db()
+
+class RegisterInput(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+class LoginInput(BaseModel):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
 
 class FarmInput(BaseModel):
     name: str = "My Home Farm"
@@ -199,6 +213,79 @@ def build_plan(data: FarmInput):
 @app.get("/")
 def home():
     return FileResponse(STATIC / "index.html")
+
+def create_session(response: Response, user_id: str):
+    if not JWT_SECRET:
+        raise HTTPException(503, "Authentication is not configured. Set JWT_SECRET in Render Environment.")
+    now = datetime.utcnow()
+    token = jwt.encode(
+        {"sub": user_id, "iat": now, "exp": now + timedelta(days=7)},
+        JWT_SECRET,
+        algorithm="HS256"
+    )
+    response.set_cookie(
+        key=AUTH_COOKIE, value=token, httponly=True, secure=True,
+        samesite="lax", max_age=7 * 24 * 60 * 60, path="/"
+    )
+
+def current_user_id(request: Request):
+    token = request.cookies.get(AUTH_COOKIE)
+    if not token or not JWT_SECRET:
+        raise HTTPException(401, "Please log in.")
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+        user_id = payload.get("sub")
+        if not user_id:
+            raise ValueError("Missing subject")
+        return user_id
+    except (jwt.InvalidTokenError, ValueError):
+        raise HTTPException(401, "Session expired or invalid. Please log in.")
+
+@app.post("/api/auth/register", status_code=201)
+def register(payload: RegisterInput, response: Response):
+    email = payload.email.strip().lower()
+    if "@" not in email or email.startswith("@") or email.endswith("@"):
+        raise HTTPException(422, "Enter a valid email address.")
+    if not JWT_SECRET:
+        raise HTTPException(503, "Authentication is not configured. Set JWT_SECRET in Render Environment.")
+    user_id = str(uuid.uuid4())
+    hashed = password_hash.hash(payload.password)
+    try:
+        with db() as con:
+            con.execute(
+                "INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
+                (user_id, email, hashed, datetime.utcnow().isoformat())
+            )
+    except UniqueViolation:
+        raise HTTPException(409, "An account with this email already exists.")
+    create_session(response, user_id)
+    return {"id": user_id, "email": email}
+
+@app.post("/api/auth/login")
+def login(payload: LoginInput, response: Response):
+    email = payload.email.strip().lower()
+    with db() as con:
+        user = con.execute(
+            "SELECT id, email, password_hash FROM users WHERE email = ?", (email,)
+        ).fetchone()
+    if not user or not password_hash.verify(payload.password, user["password_hash"]):
+        raise HTTPException(401, "Invalid email or password.")
+    create_session(response, user["id"])
+    return {"id": user["id"], "email": user["email"]}
+
+@app.post("/api/auth/logout")
+def logout(response: Response):
+    response.delete_cookie(AUTH_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    return {"status": "logged_out"}
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    user_id = current_user_id(request)
+    with db() as con:
+        user = con.execute("SELECT id, email FROM users WHERE id = ?", (user_id,)).fetchone()
+    if not user:
+        raise HTTPException(401, "Account not found. Please log in again.")
+    return dict(user)
 
 @app.get("/api/health")
 def health():
