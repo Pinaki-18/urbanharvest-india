@@ -1,4 +1,6 @@
 
+const $ = (s) => document.querySelector(s);
+const $ = (s) => [...document.querySelectorAll(s)];
 let currentUser = null;
 function setAuthMode(mode){
   const registering = mode === "register";
@@ -49,8 +51,6 @@ $("#logoutBtn").addEventListener("click",async()=>{
   try{await api("/api/auth/logout",{method:"POST"});currentUser=null;document.body.classList.add("signed-out");setAuthMode("login");toast("You have been logged out.");}
   catch(err){toast(err.message)}
 });
-const $ = (s) => document.querySelector(s);
-const $$ = (s) => [...document.querySelectorAll(s)];
 let activeGardenId = localStorage.getItem("uh_active_garden") || "";
 let deferredInstall = null;
 const money = n => "₹" + Number(n||0).toLocaleString("en-IN");
