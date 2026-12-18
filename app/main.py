@@ -39,6 +39,12 @@ def db():
 
 def init_db():
     with db() as con:
+        con.execute("""CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY,
+            email TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )""")
         con.execute("""CREATE TABLE IF NOT EXISTS gardens (
             id TEXT PRIMARY KEY, name TEXT, city TEXT, pin_code TEXT, area_sqft DOUBLE PRECISION,
             space_type TEXT, sunlight TEXT, water TEXT, electricity TEXT,
