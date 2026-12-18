@@ -6,7 +6,7 @@ function setAuthMode(mode){
   const registering = mode === "register";
   $("#loginForm").hidden = registering;
   $("#registerForm").hidden = !registering;
-  $("#authTitle").textContent = registering ? "Create your account" : "Welcome back";
+  $("#authTitle").textContent = registering ? "Create your account" : "Sign in";
   $("#authSubtitle").textContent = registering ? "Create an account to start planning your home farm." : "Sign in to continue to your UrbanHarvest dashboard.";
   $("#authSwitchText").textContent = registering ? "Already have an account?" : "New to UrbanHarvest?";
   $("#authSwitchBtn").textContent = registering ? "Sign in" : "Create an account";
