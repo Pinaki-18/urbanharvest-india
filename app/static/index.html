@@ -8,11 +8,31 @@
   <link rel="stylesheet" href="/static/styles.css">
   <title>UrbanHarvest India</title>
 </head>
-<body>
+<body class="signed-out">
+<section id="auth-screen" class="auth-screen">
+  <div class="auth-card">
+    <a class="brand auth-brand" href="#"><span class="brand-mark">🌱</span><span>UrbanHarvest <small>INDIA</small></span></a>
+    <p class="eyebrow">YOUR HOME-GROWING COMPANION</p>
+    <h1 id="authTitle">Welcome back</h1>
+    <p id="authSubtitle" class="auth-subtitle">Sign in to continue to your UrbanHarvest dashboard.</p>
+    <form id="loginForm" class="auth-form">
+      <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required></label>
+      <button class="btn primary" type="submit">Sign in</button>
+    </form>
+    <form id="registerForm" class="auth-form" hidden>
+      <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@example.com" required></label>
+      <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters" required></label>
+      <button class="btn primary" type="submit">Create account</button>
+    </form>
+    <p class="auth-switch"><span id="authSwitchText">New to UrbanHarvest?</span> <button type="button" id="authSwitchBtn">Create an account</button></p>
+    <p class="auth-note">Prototype account access. Keep your password private.</p>
+  </div>
+</section>
 <header class="topbar">
   <a class="brand" href="#"><span class="brand-mark">🌱</span><span>UrbanHarvest <small>INDIA</small></span></a>
   <nav><button class="nav-link active" data-view="dashboard">Dashboard</button><button class="nav-link" data-view="planner">Farm designer</button><button class="nav-link" data-view="tasks">Tasks</button><button class="nav-link" data-view="harvest">Harvest log</button><button class="nav-link" data-view="assistant">AI assistant</button></nav>
-  <button class="profile-pill" id="installBtn" hidden>Install app</button>
+  <div class="account-actions"><span id="accountEmail" class="account-email"></span><button class="profile-pill" id="logoutBtn" type="button">Log out</button><button class="profile-pill" id="installBtn" hidden>Install app</button></div>
 </header>
 <main>
   <section id="view-dashboard" class="view active">
