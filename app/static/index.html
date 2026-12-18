@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#176b45">
+  <meta name="description" content="UrbanHarvest India - plan and manage a productive home farm.">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/styles.css">
+  <title>UrbanHarvest India</title>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#"><span class="brand-mark">🌱</span><span>UrbanHarvest <small>INDIA</small></span></a>
+  <nav><button class="nav-link active" data-view="dashboard">Dashboard</button><button class="nav-link" data-view="planner">Farm designer</button><button class="nav-link" data-view="tasks">Tasks</button><button class="nav-link" data-view="harvest">Harvest log</button><button class="nav-link" data-view="assistant">AI assistant</button></nav>
+  <button class="profile-pill" id="installBtn" hidden>Install app</button>
+</header>
+<main>
+  <section id="view-dashboard" class="view active">
+    <div class="hero">
+      <div><p class="eyebrow">YOUR HOUSEHOLD FOOD-GROWING COMPANION</p><h1>Grow your own food.<br><em>Naturally. Effortlessly.</em></h1>
+      <p class="hero-copy">Plan a productive rooftop or garden, choose suitable crops and keep everyday growing tasks manageable.</p>
+      <button class="btn primary" data-go="planner">Design my home farm <span>→</span></button></div>
+      <div class="hero-art"><div class="sun"></div><div class="plant-illustration">🌿</div><div class="hero-tag">Small steps.<br><b>Fresh harvests.</b></div></div>
+    </div>
+    <div class="section-head"><div><p class="eyebrow">OVERVIEW</p><h2>Your farm at a glance</h2></div><span class="muted" id="today"></span></div>
+    <div class="stats">
+      <article class="stat-card"><span class="stat-icon">🪴</span><span class="stat-label">Saved farms</span><strong id="statFarms">0</strong><small>Home growing spaces</small></article>
+      <article class="stat-card"><span class="stat-icon">✓</span><span class="stat-label">Open tasks</span><strong id="statTasks">0</strong><small>Keep your garden on track</small></article>
+      <article class="stat-card"><span class="stat-icon">🥬</span><span class="stat-label">Harvest logged</span><strong id="statHarvest">0 kg</strong><small>Recorded by you</small></article>
+      <article class="stat-card"><span class="stat-icon">⏱</span><span class="stat-label">Care approach</span><strong>Simple</strong><small>Start small and expand</small></article>
+    </div>
+    <div class="content-grid">
+      <article class="panel"><div class="panel-head"><div><p class="eyebrow">YOUR SPACES</p><h3>My home farms</h3></div><button class="text-btn" data-go="planner">+ Add farm</button></div><div id="gardenList" class="garden-list"><div class="empty">No farm yet. Create your first home farm.</div></div></article>
+      <article class="panel tip-panel"><p class="eyebrow">A SMART START</p><h3>Start with one growing zone</h3><p>Test a small set of containers for one crop cycle. Track effort, water and actual harvest before expanding to the full rooftop.</p><div class="tip-leaf">🌱</div></article>
+    </div>
+    <div class="safety-strip"><b>Safety first</b><span>Rooftop layouts are planning estimates only. Get qualified structural and waterproofing review before installing heavy or water-filled systems.</span></div>
+  </section>
+
+  <section id="view-planner" class="view">
+    <div class="page-heading"><p class="eyebrow">SMART FARM DESIGNER · P0</p><h1>Design your home farm</h1><p>Tell us about your space. We'll create an editable starter plan and crop mix.</p></div>
+    <form id="plannerForm" class="planner-layout">
+      <div class="form-card">
+        <div class="step-title"><span>01</span><div><h3>Your site</h3><p>Where and how much space do you have?</p></div></div>
+        <div class="field-grid">
+          <label>Farm name<input name="name" value="My Home Farm" required></label>
+          <label>City<input name="city" value="Bhubaneswar" placeholder="e.g. Bhubaneswar"></label>
+          <label>PIN code (optional)<input name="pin_code" inputmode="numeric" placeholder="6-digit PIN"></label>
+          <label>Space type<select name="space_type"><option>Rooftop</option><option>Terrace</option><option>Garden</option><option>Backyard</option><option>Balcony</option><option>Indoor / windowsill</option></select></label>
+          <label>Available area (sq. ft.)<input name="area_sqft" type="number" min="1" max="100000" value="800" required></label>
+          <label>Household size<input name="household_size" type="number" min="1" max="30" value="4"></label>
+        </div>
+        <div class="step-title"><span>02</span><div><h3>Growing conditions</h3><p>Help us filter crops that are realistic for your site.</p></div></div>
+        <div class="field-grid">
+          <label>Direct sunlight<select name="sunlight"><option>6+ hours</option><option>4–6 hours</option><option>2–4 hours</option><option>Less than 2 hours / shade</option></select></label>
+          <label>Water availability<select name="water"><option>Reliable</option><option>Limited</option><option>Seasonal</option></select></label>
+          <label>Electricity<select name="electricity"><option>Available</option><option>Limited</option><option>Not available</option></select></label>
+          <label>Daily time available (minutes)<input name="daily_minutes" type="number" min="0" max="600" value="15"></label>
+        </div>
+        <div class="step-title"><span>03</span><div><h3>Goals and budget</h3><p>Choose what matters most to your household.</p></div></div>
+        <div class="check-grid">
+          <label class="check"><input type="checkbox" name="preferences" value="Leafy greens" checked> Leafy greens</label>
+          <label class="check"><input type="checkbox" name="preferences" value="Vegetables" checked> Vegetables</label>
+          <label class="check"><input type="checkbox" name="preferences" value="Herbs" checked> Herbs</label>
+          <label class="check"><input type="checkbox" name="preferences" value="Roots"> Roots</label>
+          <label class="check"><input type="checkbox" name="preferences" value="Flowers"> Flowers</label>
+          <label class="check"><input type="checkbox" name="preferences" value="Mixed"> Mixed garden</label>
+        </div>
+        <div class="field-grid">
+          <label>Setup budget (₹)<input name="budget" type="number" min="0" value="25000"></label>
+          <label>Existing equipment<select name="equipment" multiple size="3"><option value="Grow bags">Grow bags</option><option value="Drip irrigation">Drip irrigation</option><option value="Compost bin">Compost bin</option><option value="Water tank">Water tank</option><option value="None">None yet</option></select><small>Use Ctrl/Cmd to select multiple.</small></label>
+        </div>
+        <div class="form-actions"><button type="button" class="btn secondary" id="previewBtn">Preview recommendations</button><button type="submit" class="btn primary">Generate & save farm plan →</button></div>
+      </div>
+      <aside class="side-note"><div class="side-icon">🌿</div><h3>Designed around your household</h3><p>We'll use your area, sunlight, water and crop preferences to suggest a manageable first setup.</p><ul><li>Editable space assumptions</li><li>Crop mix and growing methods</li><li>Starter checklist and safety notes</li></ul><div class="mini-warning">A rooftop plan is never structural approval. Consult a qualified professional before loading the roof.</div></aside>
+    </form>
+    <div id="planResult" class="plan-result" hidden></div>
+  </section>
+
+  <section id="view-tasks" class="view">
+    <div class="page-heading"><p class="eyebrow">DAILY FARM ROUTINE</p><h1>Tasks that keep things growing</h1><p>Small, consistent actions are easier to maintain than an oversized setup.</p></div>
+    <div class="panel"><div class="panel-head"><h3>Farm tasks</h3><span class="muted">Mark each task when completed</span></div><div id="taskList" class="task-list"><div class="empty">Create a farm to generate your first tasks.</div></div></div>
+  </section>
+
+  <section id="view-harvest" class="view">
+    <div class="page-heading"><p class="eyebrow">MEASURE WHAT YOU GROW</p><h1>Harvest log</h1><p>Record actual harvest weights. Forecasts are not a substitute for measured results.</p></div>
+    <div class="content-grid harvest-grid">
+      <form id="harvestForm" class="panel">
+        <h3>Record a harvest</h3>
+        <label>Choose farm<select id="harvestGarden" required></select></label>
+        <label>Crop<input name="crop" placeholder="e.g. Palak" required></label>
+        <label>Quantity harvested (kg)<input name="quantity_kg" type="number" min="0.01" step="0.01" required></label>
+        <label>Harvest date<input name="harvest_date" type="date"></label>
+        <label>Notes<textarea name="notes" rows="3" placeholder="Quality, quantity, observations..."></textarea></label>
+        <button class="btn primary" type="submit">Save harvest</button>
+      </form>
+      <div class="panel"><h3>Recent harvests</h3><div id="harvestList" class="harvest-list"><div class="empty">No harvests recorded yet.</div></div></div>
+    </div>
+  </section>
+
+  <section id="view-assistant" class="view">
+    <div class="page-heading"><p class="eyebrow">GROWING SUPPORT</p><h1>Ask the farm assistant</h1><p>Get basic guidance for common growing questions. This demo uses transparent rule-based responses.</p></div>
+    <div class="assistant-shell panel"><div class="assistant-intro"><div class="assistant-avatar">🌱</div><div><b>UrbanHarvest Guide</b><small>Prototype assistant · Not a professional diagnosis</small></div></div><div id="chatMessages" class="chat-messages"><div class="bubble bot">Hi! Ask me about watering, rooftop safety or a plant problem. I will explain when the prototype cannot give a reliable answer.</div></div><form id="chatForm" class="chat-form"><input name="question" placeholder="e.g. My tomato leaves are turning yellow..." required><button class="btn primary">Send</button></form></div>
+  </section>
+</main>
+<footer><span>🌱 UrbanHarvest India</span><span>Grow your own food. Naturally. Effortlessly.</span><span class="muted">Prototype v0.1</span></footer>
+<div id="toast" class="toast" role="status"></div>
+<script src="/static/app.js"></script>
+</body></html>

@@ -1,0 +1,107 @@
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+let activeGardenId = localStorage.getItem("uh_active_garden") || "";
+let deferredInstall = null;
+const money = n => "₹" + Number(n||0).toLocaleString("en-IN");
+function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
+async function api(url, opts={}) {
+  const res = await fetch(url,{headers:{"Content-Type":"application/json"},...opts});
+  if(!res.ok){let msg="Request failed";try{msg=(await res.json()).detail||msg}catch{};throw new Error(msg)}
+  return res.json();
+}
+function showView(name){
+  $$(".view").forEach(v=>v.classList.remove("active"));
+  $("#view-"+name).classList.add("active");
+  $$(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
+  if(name==="dashboard") loadDashboard();
+  if(name==="tasks") loadTasks();
+  if(name==="harvest") loadHarvests();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+$$("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
+$$("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
+$("#today").textContent=new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"short",year:"numeric"});
+
+function getFormData(){
+  const f=$("#plannerForm");
+  const fd=new FormData(f);
+  return {
+    name:fd.get("name")||"My Home Farm", city:fd.get("city")||"", pin_code:fd.get("pin_code")||"",
+    space_type:fd.get("space_type"), area_sqft:Number(fd.get("area_sqft")),
+    sunlight:fd.get("sunlight"), water:fd.get("water"), electricity:fd.get("electricity"),
+    household_size:Number(fd.get("household_size")||4), daily_minutes:Number(fd.get("daily_minutes")||15),
+    budget:Number(fd.get("budget")||0), preferences:fd.getAll("preferences"),
+    equipment:fd.getAll("equipment"), aquaculture_interest:false
+  };
+}
+function renderPlan(plan, saved=false){
+  const s=plan.summary;
+  $("#planResult").hidden=false;
+  $("#planResult").innerHTML=`
+    <div class="plan-header"><p class="eyebrow">YOUR STARTER PLAN ${saved?"· SAVED":"· PREVIEW"}</p><h2>${escapeHtml(s.site)}</h2><p class="muted">${s.total_area_sqft} sq. ft. total · ${s.estimated_usable_area_sqft} sq. ft. estimated usable · household of ${s.household_size}</p></div>
+    <div class="plan-columns">
+      <article class="panel"><h3>Illustrative space allocation</h3>${plan.zones.map(z=>`<div class="zone-row"><span>${escapeHtml(z.name)}</span><b>${z.area_sqft} sq. ft.</b></div>`).join("")}<p class="muted">These are editable planning estimates, not construction drawings.</p></article>
+      <article class="panel"><h3>Suggested crop mix</h3>${plan.crops.map(c=>`<div class="crop-card"><b>${escapeHtml(c.name)}</b> <span class="tag">${escapeHtml(c.category)}</span><p>${escapeHtml(c.why)}</p><p><b>Method:</b> ${escapeHtml(c.method)} · <b>Cycle:</b> approx. ${c.cycle} days</p></div>`).join("")}</article>
+    </div>
+    <div class="content-grid"><article class="panel"><h3>Phased setup checklist</h3><ol>${plan.setup_steps.map(x=>`<li class="task-meta" style="margin:10px 0;line-height:1.6">${escapeHtml(x)}</li>`).join("")}</ol></article>
+    <article class="panel"><h3>Budget guidance</h3><p class="task-meta" style="line-height:1.7">${escapeHtml(plan.budget_guidance)}</p><h3 style="margin-top:18px">Safety gates</h3>${plan.safety.map(x=>`<p class="task-meta" style="line-height:1.6">• ${escapeHtml(x)}</p>`).join("")}</article></div>
+    <div class="safety-strip"><b>Important</b><span>${escapeHtml(plan.aquaculture_note)}</span></div>`;
+  $("#planResult").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+$("#previewBtn").addEventListener("click",async()=>{
+  try{const data=getFormData();if(!data.area_sqft||data.area_sqft<=0)throw new Error("Enter a valid area.");const plan=await api("/api/plan",{method:"POST",body:JSON.stringify(data)});renderPlan(plan,false);toast("Recommendation preview generated.");}
+  catch(e){toast(e.message)}
+});
+$("#plannerForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  try{const data=getFormData();if(!data.area_sqft||data.area_sqft<=0)throw new Error("Enter a valid area.");const result=await api("/api/gardens",{method:"POST",body:JSON.stringify(data)});activeGardenId=result.id;localStorage.setItem("uh_active_garden",activeGardenId);renderPlan(result.plan,true);toast("Your farm plan has been saved.");}
+  catch(e){toast(e.message)}
+});
+async function loadDashboard(){
+  try{
+    const [gardens,tasks]=await Promise.all([api("/api/gardens"),api("/api/tasks")]);
+    $("#statFarms").textContent=gardens.length;
+    $("#statTasks").textContent=tasks.filter(t=>!t.done).length;
+    const list=$("#gardenList");
+    if(!gardens.length)list.innerHTML='<div class="empty">No farm yet. Create your first home farm.</div>';
+    else list.innerHTML=gardens.map(g=>`<div class="garden-item"><div><b>${escapeHtml(g.name)}</b><small>${escapeHtml(g.city||"Location not set")} · ${escapeHtml(g.space_type)}</small></div><span class="garden-area">${g.area_sqft} sq. ft.</span></div>`).join("");
+    let total=0;
+    for(const g of gardens){const h=await api(`/api/gardens/${g.id}/harvests`);total+=h.reduce((a,x)=>a+Number(x.quantity_kg),0)}
+    $("#statHarvest").textContent=total.toFixed(2)+" kg";
+    const sel=$("#harvestGarden");sel.innerHTML=gardens.map(g=>`<option value="${g.id}">${escapeHtml(g.name)} · ${g.area_sqft} sq. ft.</option>`).join("");
+    if(activeGardenId && gardens.some(g=>g.id===activeGardenId))sel.value=activeGardenId;
+  }catch(e){toast(e.message)}
+}
+async function loadTasks(){
+  try{const tasks=await api("/api/tasks");const el=$("#taskList");
+    if(!tasks.length){el.innerHTML='<div class="empty">Create a farm to generate your first tasks.</div>';return}
+    el.innerHTML=tasks.map(t=>`<label class="task-row ${t.done?"done":""}"><input type="checkbox" data-task="${t.id}" ${t.done?"checked":""}><div><div class="task-title">${escapeHtml(t.title)}</div><div class="task-meta">${escapeHtml(t.category)} · ${escapeHtml(t.due_date)}</div></div></label>`).join("");
+    $$("[data-task]").forEach(cb=>cb.addEventListener("change",async()=>{try{await api(`/api/tasks/${cb.dataset.task}`,{method:"PATCH",body:JSON.stringify({done:cb.checked})});loadTasks();loadDashboard()}catch(e){toast(e.message)}}));
+  }catch(e){toast(e.message)}
+}
+$("#harvestForm").addEventListener("submit",async e=>{
+  e.preventDefault();const f=e.currentTarget;const gid=$("#harvestGarden").value;
+  if(!gid){toast("Create a farm first.");return}
+  const fd=new FormData(f);
+  try{await api(`/api/gardens/${gid}/harvests`,{method:"POST",body:JSON.stringify({crop:fd.get("crop"),quantity_kg:Number(fd.get("quantity_kg")),harvest_date:fd.get("harvest_date")||null,notes:fd.get("notes")||""})});f.reset();toast("Harvest saved.");loadHarvests();loadDashboard()}
+  catch(e){toast(e.message)}
+});
+async function loadHarvests(){
+  try{const gardens=await api("/api/gardens");const sel=$("#harvestGarden");sel.innerHTML=gardens.map(g=>`<option value="${g.id}">${escapeHtml(g.name)}</option>`).join("");
+    if(activeGardenId&&gardens.some(g=>g.id===activeGardenId))sel.value=activeGardenId;
+    const all=[];for(const g of gardens){const h=await api(`/api/gardens/${g.id}/harvests`);h.forEach(x=>all.push({...x,garden:g.name}))}
+    all.sort((a,b)=>b.harvest_date.localeCompare(a.harvest_date));
+    $("#harvestList").innerHTML=all.length?all.map(h=>`<div class="harvest-entry"><span><b>${escapeHtml(h.crop)}</b><small class="task-meta" style="display:block">${escapeHtml(h.garden)} · ${h.harvest_date}</small></span><strong>${Number(h.quantity_kg).toFixed(2)} kg</strong></div>`).join(""):'<div class="empty">No harvests recorded yet.</div>';
+  }catch(e){toast(e.message)}
+}
+$("#chatForm").addEventListener("submit",async e=>{
+  e.preventDefault();const input=e.currentTarget.elements.question;const q=input.value.trim();if(!q)return;
+  const messages=$("#chatMessages");messages.insertAdjacentHTML("beforeend",`<div class="bubble user">${escapeHtml(q)}</div>`);input.value="";
+  try{const result=await api("/api/assistant",{method:"POST",body:JSON.stringify({question:q})});messages.insertAdjacentHTML("beforeend",`<div class="bubble bot">${escapeHtml(result.answer)}<br><small style="color:#839187">${escapeHtml(result.prototype_notice)}</small></div>`);messages.scrollTop=messages.scrollHeight}
+  catch(err){toast(err.message)}
+});
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("#installBtn").hidden=false});
+$("#installBtn").addEventListener("click",async()=>{if(!deferredInstall){toast("Use your browser menu to install or add to home screen.");return}deferredInstall.prompt();deferredInstall=null;$("#installBtn").hidden=true});
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/static/sw.js").catch(()=>{}));
+loadDashboard();

@@ -1,0 +1,10 @@
+{
+  "name": "UrbanHarvest India",
+  "short_name": "UrbanHarvest",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbfdfb",
+  "theme_color": "#176b45",
+  "description": "Plan and manage your household food garden.",
+  "icons": []
+}
