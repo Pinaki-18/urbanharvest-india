@@ -81,65 +81,75 @@ CROPS = [
 
 def build_plan(data: FarmInput):
     area = data.area_sqft
-    # Keep a substantial portion for access, working area and buffers.
-    usable = max(0, area * 0.68)
-    walkway = round(area - usable, 1)
+    # Reserve 32% for access, circulation and safety buffers.
+    usable = round(area * 0.68, 1)
+    access = round(area - usable, 1)
+
+    all_categories = ["Vegetables", "Leafy greens", "Herbs", "Roots", "Flowers"]
     prefs = set(data.preferences or [])
-    sun = data.sunlight.lower()
-    low_sun = "less" in sun or "2" in sun or "shade" in sun
+    selected_categories = all_categories if not prefs or "Mixed" in prefs else [
+        category for category in all_categories if category in prefs
+    ]
+
+    sunlight = data.sunlight.lower()
+    limited_sun = ("less" in sunlight or "shade" in sunlight or
+                   "2–4" in sunlight or "2-4" in sunlight or
+                   "4–6" in sunlight or "4-6" in sunlight)
     candidates = []
-    for c in CROPS:
-        if prefs and c["category"] not in prefs and "Mixed" not in prefs:
+    for crop in CROPS:
+        if crop["category"] not in selected_categories:
             continue
-        if low_sun and c["sun"] == "full":
+        if limited_sun and crop["sun"] == "full":
             continue
-        if area < 35 and c["space"] > 12:
+        if area < 35 and crop["space"] > 12:
             continue
-        candidates.append(c)
-    if not candidates:
-        candidates = [c for c in CROPS if c["sun"] != "full"][:4]
+        candidates.append(crop)
 
-    # Fit a modest, varied crop mix to the estimated usable area.
-    selected, allocated = [], 0
-    for c in candidates:
-        if allocated + c["space"] <= usable and len(selected) < 8:
-            selected.append(c)
-            allocated += c["space"]
-    if not selected:
-        selected = candidates[:min(3, len(candidates))]
-        allocated = sum(x["space"] for x in selected)
+    # Select crops that fit the estimated growing area; do not exceed it.
+    selected, crop_area = [], 0
+    for crop in candidates:
+        if crop_area + crop["space"] <= usable and len(selected) < 8:
+            selected.append(crop)
+            crop_area += crop["space"]
 
-    # Area zones are illustrative; never an engineering layout approval.
-    veg = round(usable * 0.42, 1)
-    leafy = round(usable * 0.20, 1)
-    herbs = round(usable * 0.10, 1)
-    flowers = round(usable * 0.08, 1)
-    equipment = round(usable * 0.08, 1)
-    access = round(area - (veg+leafy+herbs+flowers+equipment), 1)
+    # Allocate 8% of usable space to equipment/compost; distribute the
+    # remainder only across categories the user selected.
+    equipment_area = round(usable * 0.08, 1)
+    growing_area = max(0, usable - equipment_area)
+    weights = {
+        "Vegetables": 42, "Leafy greens": 20, "Herbs": 10,
+        "Roots": 12, "Flowers": 8
+    }
+    active_weights = {k: weights[k] for k in selected_categories}
+    weight_total = sum(active_weights.values())
+    zones = []
+    allocated_zone_area = 0.0
+    for index, (category, weight) in enumerate(active_weights.items()):
+        if index == len(active_weights) - 1:
+            zone_area = round(growing_area - allocated_zone_area, 1)
+        else:
+            zone_area = round(growing_area * weight / weight_total, 1) if weight_total else 0
+            allocated_zone_area += zone_area
+        zones.append({"name": category, "area_sqft": zone_area})
+    zones.append({"name": "Equipment / compost", "area_sqft": equipment_area})
+    zones.append({"name": "Walkways / access / buffer", "area_sqft": access})
 
-    budget_note = "Within the entered budget, prioritise a small starter section and expand after one crop cycle."
+    budget_note = "Prioritise a small starter section and expand after one crop cycle. Get local quotes before purchasing."
     if data.budget < 5000:
-        budget_note = "Very limited budget: start with a few reusable containers, locally available growing media and easy leafy crops."
-    elif data.budget > 40000:
-        budget_note = "Budget allows a phased setup; validate the first zone before buying equipment for the full area."
+        budget_note = "Very limited budget: start with a few reusable containers, locally available growing media and easy leafy crops. Avoid automation initially."
+    elif data.budget >= 40000:
+        budget_note = "Consider a phased setup: validate one growing zone first, then purchase equipment for expansion within the remaining budget."
 
     return {
         "summary": {
             "site": f"{data.city or 'Your location'} · {data.space_type}",
             "total_area_sqft": area,
-            "estimated_usable_area_sqft": round(usable,1),
-            "access_buffer_sqft": walkway,
+            "estimated_usable_area_sqft": usable,
+            "access_buffer_sqft": access,
             "household_size": data.household_size,
             "daily_care_target_minutes": min(data.daily_minutes, 15) if data.daily_minutes else 15
         },
-        "zones": [
-            {"name":"Vegetables","area_sqft":veg},
-            {"name":"Leafy greens","area_sqft":leafy},
-            {"name":"Herbs","area_sqft":herbs},
-            {"name":"Flowers / biodiversity","area_sqft":flowers},
-            {"name":"Equipment / compost","area_sqft":equipment},
-            {"name":"Walkways / access / buffer","area_sqft":access}
-        ],
+        "zones": zones,
         "crops": selected,
         "budget_guidance": budget_note,
         "setup_steps": [
