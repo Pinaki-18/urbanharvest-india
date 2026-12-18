@@ -20,3 +20,6 @@ body.signed-out .auth-screen{display:grid}
 .account-actions{display:flex;align-items:center;gap:9px}
 .account-email{font-size:11px;color:var(--muted);max-width:180px;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){.auth-card{padding:25px 20px}.account-email{display:none}}
+
+/* Ensure hidden auth form stays hidden despite form layout styling */
+[hidden]{display:none!important}
