@@ -1,6 +1,6 @@
 
 const $ = (s) => document.querySelector(s);
-const $ = (s) => [...document.querySelectorAll(s)];
+const $$ = (s) => [...document.querySelectorAll(s)];
 let currentUser = null;
 function setAuthMode(mode){
   const registering = mode === "register";
@@ -15,7 +15,7 @@ function enterApp(user){
   currentUser = user;
   $("#accountEmail").textContent = user.email;
   document.body.classList.remove("signed-out");
-  loadDashboard();
+  showView("dashboard");
 }
 async function initializeApp(){
   try{
@@ -56,7 +56,7 @@ let deferredInstall = null;
 const money = n => "₹" + Number(n||0).toLocaleString("en-IN");
 function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
 async function api(url, opts={}) {
-  const res = await fetch(url,{headers:{"Content-Type":"application/json"},...opts});
+  const res = await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...opts});
   if(!res.ok){let msg="Request failed";try{msg=(await res.json()).detail||msg}catch{};throw new Error(msg)}
   return res.json();
 }
