@@ -4,37 +4,53 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from pathlib import Path
-import sqlite3, json, uuid
+import os, json, uuid
+import psycopg
+from psycopg.rows import dict_row
 from datetime import datetime, date, timedelta
 
 ROOT = Path(__file__).resolve().parent
-DB_PATH = ROOT / "urbanharvest.db"
+DATABASE_URL = os.environ.get("DATABASE_URL")
 STATIC = ROOT / "static"
 
 app = FastAPI(title="UrbanHarvest India API", version="0.1.0",
               description="Browser MVP API for household food-growing plans.")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
+class DatabaseConnection:
+    """Small compatibility layer so the existing parameterized queries work with psycopg."""
+    def __init__(self, connection):
+        self.connection = connection
+
+    def execute(self, query, params=()):
+        return self.connection.execute(query.replace("?", "%s"), params)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.connection.__exit__(exc_type, exc_value, traceback)
+        self.connection.close()
+
 def db():
-    con = sqlite3.connect(DB_PATH)
-    con.row_factory = sqlite3.Row
-    return con
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is not configured. Add the Neon connection string in Render Environment.")
+    return DatabaseConnection(psycopg.connect(DATABASE_URL, row_factory=dict_row))
 
 def init_db():
     with db() as con:
         con.execute("""CREATE TABLE IF NOT EXISTS gardens (
-            id TEXT PRIMARY KEY, name TEXT, city TEXT, pin_code TEXT, area_sqft REAL,
+            id TEXT PRIMARY KEY, name TEXT, city TEXT, pin_code TEXT, area_sqft DOUBLE PRECISION,
             space_type TEXT, sunlight TEXT, water TEXT, electricity TEXT,
-            household_size INTEGER, budget REAL, daily_minutes INTEGER,
+            household_size INTEGER, budget DOUBLE PRECISION, daily_minutes INTEGER,
             preferences TEXT, equipment TEXT, created_at TEXT, plan_json TEXT
         )""")
         con.execute("""CREATE TABLE IF NOT EXISTS tasks (
-            id TEXT PRIMARY KEY, garden_id TEXT, title TEXT, due_date TEXT,
-            category TEXT, done INTEGER DEFAULT 0,
-            FOREIGN KEY(garden_id) REFERENCES gardens(id)
+            id TEXT PRIMARY KEY, garden_id TEXT REFERENCES gardens(id), title TEXT, due_date TEXT,
+            category TEXT, done INTEGER DEFAULT 0
         )""")
         con.execute("""CREATE TABLE IF NOT EXISTS harvests (
-            id TEXT PRIMARY KEY, garden_id TEXT, crop TEXT, quantity_kg REAL,
+            id TEXT PRIMARY KEY, garden_id TEXT REFERENCES gardens(id), crop TEXT, quantity_kg DOUBLE PRECISION,
             harvest_date TEXT, notes TEXT
         )""")
 init_db()
