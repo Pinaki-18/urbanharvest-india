@@ -1,3 +1,54 @@
+
+let currentUser = null;
+function setAuthMode(mode){
+  const registering = mode === "register";
+  $("#loginForm").hidden = registering;
+  $("#registerForm").hidden = !registering;
+  $("#authTitle").textContent = registering ? "Create your account" : "Welcome back";
+  $("#authSubtitle").textContent = registering ? "Create an account to start planning your home farm." : "Sign in to continue to your UrbanHarvest dashboard.";
+  $("#authSwitchText").textContent = registering ? "Already have an account?" : "New to UrbanHarvest?";
+  $("#authSwitchBtn").textContent = registering ? "Sign in" : "Create an account";
+}
+function enterApp(user){
+  currentUser = user;
+  $("#accountEmail").textContent = user.email;
+  document.body.classList.remove("signed-out");
+  loadDashboard();
+}
+async function initializeApp(){
+  try{
+    const user = await api("/api/auth/me");
+    enterApp(user);
+  }catch{
+    document.body.classList.add("signed-out");
+    setAuthMode("login");
+  }
+}
+$("#authSwitchBtn").addEventListener("click",()=>setAuthMode($("#registerForm").hidden ? "register" : "login"));
+$("#loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const fd=new FormData(e.currentTarget);
+  try{
+    const user=await api("/api/auth/login",{method:"POST",body:JSON.stringify({email:fd.get("email"),password:fd.get("password")})});
+    e.currentTarget.reset();
+    enterApp(user);
+    toast("Signed in successfully.");
+  }catch(err){toast(err.message)}
+});
+$("#registerForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const fd=new FormData(e.currentTarget);
+  try{
+    const user=await api("/api/auth/register",{method:"POST",body:JSON.stringify({email:fd.get("email"),password:fd.get("password")})});
+    e.currentTarget.reset();
+    enterApp(user);
+    toast("Account created successfully.");
+  }catch(err){toast(err.message)}
+});
+$("#logoutBtn").addEventListener("click",async()=>{
+  try{await api("/api/auth/logout",{method:"POST"});currentUser=null;document.body.classList.add("signed-out");setAuthMode("login");toast("You have been logged out.");}
+  catch(err){toast(err.message)}
+});
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 let activeGardenId = localStorage.getItem("uh_active_garden") || "";
