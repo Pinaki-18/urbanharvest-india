@@ -1,4 +1,4 @@
-const CACHE="urbanharvest-static-v2";
+const CACHE="urbanharvest-static-v3";
 const ASSETS=["/","/static/styles.css","/static/app.js","/static/manifest.webmanifest"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
