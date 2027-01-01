@@ -439,7 +439,7 @@ def call_agriculture_ai(question: str, language: str, image_data: Optional[str])
     req = urllib.request.Request(
         os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions"),
         data=body,
-        headers={"Authorization":"Bearer " + api_key, "Content-Type":"application/json"},
+        headers={"Authorization":"Bearer " + api_key, "Content-Type":"application/json", "User-Agent":"UrbanHarvestIndia/0.2.1"},
         method="POST"
     )
     try:
