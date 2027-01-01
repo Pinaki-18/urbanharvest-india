@@ -168,19 +168,28 @@ $("#voiceBtn").addEventListener("click",()=>{
   recognition.onerror=()=>toast("Voice input could not start. Check microphone permission.");
   recognition.start();
 });
-$("#chatForm").addEventListener("submit",async e=>{
-  e.preventDefault();const input=e.currentTarget.elements.question;const q=input.value.trim();if(!q&&!assistantImageData)return;
-  const messages=$("#chatMessages");messages.insertAdjacentHTML("beforeend",`<div class="bubble user">${escapeHtml(q||"Please inspect this plant photo.")}${assistantImageData?" · 📷 Photo attached":""}</div>`);input.value="";
-  const send=e.currentTarget.querySelector("button[type=submit]");send.disabled=true;send.textContent="Thinking…";
+async function sendAssistantMessage(translateOnly=false){
+  const form=$("#chatForm");const input=form.elements.question;const original=input.value.trim();
+  if(!original&&!assistantImageData){toast("Enter a question or attach a plant photo.");return}
+  const language=$("#assistantLanguage").value;
+  const question=translateOnly
+    ? "Translate the following text into "+language+". Preserve the meaning and agricultural terminology. Do not add new advice or facts:\\n\\n"+original
+    : (original||"Please inspect this plant and describe visible symptoms, possible causes and safe next steps.");
+  const messages=$("#chatMessages");
+  messages.insertAdjacentHTML("beforeend",`<div class="bubble user">${escapeHtml(translateOnly?"Translate to "+language+": "+original:(original||"Please inspect this plant photo."))}${assistantImageData?" · 📷 Photo attached":""}</div>`);
+  input.value="";
+  const send=form.querySelector('button[type="submit"]');send.disabled=true;send.textContent="Thinking…";$("#translateBtn").disabled=true;
   try{
-    const result=await api("/api/assistant",{method:"POST",body:JSON.stringify({question:q||"Please inspect this plant and describe visible symptoms, possible causes and safe next steps.",language:$("#assistantLanguage").value,image_data:assistantImageData||null})});
-    messages.insertAdjacentHTML("beforeend",`<div class="bubble bot">${escapeHtml(result.answer).replace(/\n/g,"<br>")}<br><small class="assistant-mode">${escapeHtml(result.mode==="ai"?"AI assistant":"Basic guidance")} · ${escapeHtml(result.prototype_notice)}</small></div>`);
-    if(readAssistantAnswers&&"speechSynthesis" in window){speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(result.answer);const voiceLang=({"English":"en-IN","Hindi":"hi-IN","Odia":"or-IN","Bengali":"bn-IN","Telugu":"te-IN","Tamil":"ta-IN","Marathi":"mr-IN","Gujarati":"gu-IN","Kannada":"kn-IN","Malayalam":"ml-IN","Punjabi":"pa-IN"})[$("#assistantLanguage").value]||"en-IN";utterance.lang=voiceLang;speechSynthesis.speak(utterance)}
+    const result=await api("/api/assistant",{method:"POST",body:JSON.stringify({question,language,image_data:translateOnly?null:(assistantImageData||null)})});
+    messages.insertAdjacentHTML("beforeend",`<div class="bubble bot">${escapeHtml(result.answer).replace(/\\n/g,"<br>")}<br><small class="assistant-mode">${escapeHtml(result.mode==="ai"?"AI assistant":"Basic guidance")} · ${escapeHtml(result.prototype_notice)}</small></div>`);
+    if(readAssistantAnswers&&"speechSynthesis" in window){speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(result.answer);const voiceLang=({"English":"en-IN","Hindi":"hi-IN","Odia":"or-IN","Bengali":"bn-IN","Telugu":"te-IN","Tamil":"ta-IN","Marathi":"mr-IN","Gujarati":"gu-IN","Kannada":"kn-IN","Malayalam":"ml-IN","Punjabi":"pa-IN"})[language]||"en-IN";utterance.lang=voiceLang;speechSynthesis.speak(utterance)}
     assistantImageData="";$("#assistantImage").value="";$("#imagePreview").hidden=true;$("#imagePreview").innerHTML="";
     messages.scrollTop=messages.scrollHeight;
   }catch(err){toast(err.message)}
-  finally{send.disabled=false;send.textContent="Send"}
-});
+  finally{send.disabled=false;send.textContent="Send";$("#translateBtn").disabled=false}
+}
+$("#chatForm").addEventListener("submit",e=>{e.preventDefault();sendAssistantMessage(false)});
+$("#translateBtn").addEventListener("click",()=>sendAssistantMessage(true));
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("#installBtn").hidden=false});
 $("#installBtn").addEventListener("click",async()=>{if(!deferredInstall){toast("Use your browser menu to install or add to home screen.");return}deferredInstall.prompt();deferredInstall=null;$("#installBtn").hidden=true});
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/static/sw.js").catch(()=>{}));
