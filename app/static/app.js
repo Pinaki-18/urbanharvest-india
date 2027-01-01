@@ -33,7 +33,6 @@ $("#loginForm").addEventListener("submit",async e=>{
   const fd=new FormData(form);
   try{
     const user=await api("/api/auth/login",{method:"POST",body:JSON.stringify({email:fd.get("email"),password:fd.get("password")})});
-    if (form instanceof HTMLFormElement) form.reset();
     enterApp(user);
     toast("Signed in successfully.");
   }catch(err){toast(err.message)}
