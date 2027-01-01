@@ -29,20 +29,22 @@ async function initializeApp(){
 $("#authSwitchBtn").addEventListener("click",()=>setAuthMode($("#registerForm").hidden ? "register" : "login"));
 $("#loginForm").addEventListener("submit",async e=>{
   e.preventDefault();
-  const fd=new FormData(e.currentTarget);
+  const form=e.currentTarget;
+  const fd=new FormData(form);
   try{
     const user=await api("/api/auth/login",{method:"POST",body:JSON.stringify({email:fd.get("email"),password:fd.get("password")})});
-    e.currentTarget.reset();
+    form.reset();
     enterApp(user);
     toast("Signed in successfully.");
   }catch(err){toast(err.message)}
 });
 $("#registerForm").addEventListener("submit",async e=>{
   e.preventDefault();
-  const fd=new FormData(e.currentTarget);
+  const form=e.currentTarget;
+  const fd=new FormData(form);
   try{
     const user=await api("/api/auth/register",{method:"POST",body:JSON.stringify({email:fd.get("email"),password:fd.get("password")})});
-    e.currentTarget.reset();
+    form.reset();
     enterApp(user);
     toast("Account created successfully.");
   }catch(err){toast(err.message)}
@@ -155,4 +157,4 @@ $("#chatForm").addEventListener("submit",async e=>{
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("#installBtn").hidden=false});
 $("#installBtn").addEventListener("click",async()=>{if(!deferredInstall){toast("Use your browser menu to install or add to home screen.");return}deferredInstall.prompt();deferredInstall=null;$("#installBtn").hidden=true});
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("/static/sw.js").catch(()=>{}));
-loadDashboard();
+initializeApp();
