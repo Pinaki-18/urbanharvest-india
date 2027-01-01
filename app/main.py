@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from pathlib import Path
-import os, json, uuid
+import os, json, uuid, base64, urllib.request, urllib.error
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.errors import UniqueViolation
@@ -99,6 +99,11 @@ class HarvestInput(BaseModel):
     quantity_kg: float = Field(gt=0, le=10000)
     harvest_date: Optional[str] = None
     notes: str = ""
+
+class AssistantInput(BaseModel):
+    question: str = Field(min_length=1, max_length=4000)
+    language: str = Field(default="English", max_length=40)
+    image_data: Optional[str] = Field(default=None, max_length=7000000)
 
 CROPS = [
     {"name":"Palak (spinach)","category":"Leafy greens","sun":"partial","space":8,"cycle":45,"water":"medium","method":"Shallow grow bags or trays","effort":"Low","season":"Cool to moderate weather","why":"Compact leafy crop; suitable for repeated small harvests."},
@@ -382,24 +387,79 @@ def get_harvests(garden_id: str):
         rows = con.execute("SELECT * FROM harvests WHERE garden_id=? ORDER BY harvest_date DESC", (garden_id,)).fetchall()
     return [dict(r) for r in rows]
 
-@app.post("/api/assistant")
-def assistant(payload: dict):
-    question = str(payload.get("question","")).strip()
-    if not question:
-        raise HTTPException(400, "Please enter a question.")
+def rule_based_assistant(question: str):
     q = question.lower()
     if any(x in q for x in ["yellow", "spot", "disease", "wilting", "pest"]):
-        answer = ("I can help you narrow down possible causes, but this prototype does not run a trained plant-disease model. "
-                  "Check the underside of leaves, recent watering, drainage and sunlight. Upload clear photos of the whole plant "
-                  "and affected leaves in a future diagnostic version. Avoid applying pesticides based only on an unverified guess.")
-    elif any(x in q for x in ["water", "irrigat"]):
-        answer = ("Check the moisture in the growing medium before watering. Water needs vary by crop, container size, weather "
-                  "and growth stage. Ensure containers drain freely and do not leave roots waterlogged.")
-    elif any(x in q for x in ["rooftop", "roof", "load", "tank"]):
-        answer = ("Do not estimate rooftop load capacity from photos or floor area. Before adding saturated grow media, water tanks "
-                  "or equipment, obtain a site-specific assessment from a qualified structural professional.")
-    else:
-        answer = ("For a reliable recommendation, share your crop, location or climate, growing-space type, sunlight hours, "
-                  "container size and the issue you are seeing. This MVP uses a limited rule-based assistant; it is not connected "
-                  "to a live generative-AI service or a verified agronomy knowledge base.")
-    return {"answer":answer,"prototype_notice":"Rule-based demo response; not a professional diagnosis."}
+        return ("I can help narrow down possible causes, but visual symptoms alone are not a confirmed diagnosis. "
+                "Check the underside of leaves, recent watering, drainage and sunlight. Share clear photos of the whole plant "
+                "and affected leaves. Avoid applying pesticides based only on an unverified guess.")
+    if any(x in q for x in ["water", "irrigat"]):
+        return ("Check moisture in the growing medium before watering. Needs vary by crop, container, weather and growth stage. "
+                "Ensure containers drain freely and avoid waterlogging.")
+    if any(x in q for x in ["rooftop", "roof", "load", "tank"]):
+        return ("Do not estimate rooftop load capacity from photos or floor area. Obtain a site-specific assessment from a "
+                "qualified structural professional before adding saturated growing media, tanks or heavy equipment.")
+    return ("Please share the crop, location or climate, growing-space type, sunlight hours, container size and symptoms. "
+            "Recommendations are general guidance and should be checked against reliable local agronomy advice.")
+
+def call_agriculture_ai(question: str, language: str, image_data: Optional[str]):
+    api_key = os.environ.get("OPENAI_API_KEY")
+    if not api_key:
+        return None
+    model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+    content = [{"type":"text","text":(
+        "You are UrbanHarvest Guide, a practical agriculture assistant for home and small-scale growers in India. "
+        "Give concise, step-by-step, cautious advice. Ask one or two targeted follow-up questions when context is missing. "
+        "Distinguish likely causes from confirmed diagnoses. Never claim certainty from a photo, prescribe hazardous chemical "
+        "use, invent local weather/market data, or advise unsafe rooftop loading. Recommend local agricultural extension "
+        "services for high-risk or unclear cases. Respond in " + language + ". User question: " + question
+    )}]
+    if image_data:
+        if not image_data.startswith("data:image/") or ";base64," not in image_data:
+            raise HTTPException(400, "Upload a valid image (JPG, PNG or WebP).")
+        try:
+            header, encoded = image_data.split(",", 1)
+            raw = base64.b64decode(encoded, validate=True)
+        except Exception:
+            raise HTTPException(400, "The uploaded image could not be read.")
+        if len(raw) > 5 * 1024 * 1024:
+            raise HTTPException(413, "Please upload an image smaller than 5 MB.")
+        if not any(header.startswith("data:image/" + ext) for ext in ("jpeg", "jpg", "png", "webp")):
+            raise HTTPException(400, "Supported image formats are JPG, PNG and WebP.")
+        content.append({"type":"image_url","image_url":{"url":image_data}})
+    body = json.dumps({
+        "model": model,
+        "messages":[
+            {"role":"system","content":"You are UrbanHarvest Guide. You provide agriculture-focused assistance, not general-purpose chat."},
+            {"role":"user","content":content}
+        ],
+        "temperature":0.3,
+        "max_tokens":700
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions"),
+        data=body,
+        headers={"Authorization":"Bearer " + api_key, "Content-Type":"application/json"},
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=35) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        return data["choices"][0]["message"]["content"]
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        raise HTTPException(502, "AI provider error. Check OPENAI_API_KEY and OPENAI_MODEL in Render. " + detail)
+    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError):
+        raise HTTPException(502, "The AI service is temporarily unavailable. Please try again.")
+
+@app.post("/api/assistant")
+def assistant(payload: AssistantInput):
+    question = payload.question.strip()
+    if not question:
+        raise HTTPException(400, "Please enter a question.")
+    answer = call_agriculture_ai(question, payload.language, payload.image_data)
+    if answer:
+        return {"answer":answer, "mode":"ai", "prototype_notice":"AI-generated agricultural guidance; verify important decisions with a qualified local expert."}
+    if payload.image_data:
+        raise HTTPException(503, "Photo analysis requires OPENAI_API_KEY. Add it to Render Environment to enable AI image analysis.")
+    return {"answer":rule_based_assistant(question), "mode":"rules", "prototype_notice":"Limited rule-based guidance is active. Add OPENAI_API_KEY in Render to enable interactive AI."}
