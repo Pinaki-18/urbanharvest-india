@@ -436,8 +436,11 @@ def call_agriculture_ai(question: str, language: str, image_data: Optional[str])
         "temperature":0.3,
         "max_tokens":700
     }).encode("utf-8")
+    api_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions").rstrip("/")
+    if not api_url.endswith("/chat/completions"):
+        api_url += "/chat/completions"
     req = urllib.request.Request(
-        os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions"),
+        api_url,
         data=body,
         headers={"Authorization":"Bearer " + api_key, "Content-Type":"application/json", "User-Agent":"UrbanHarvestIndia/0.2.1"},
         method="POST"
