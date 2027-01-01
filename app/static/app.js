@@ -170,6 +170,7 @@ $("#voiceBtn").addEventListener("click",()=>{
 });
 async function sendAssistantMessage(translateOnly=false){
   const form=$("#chatForm");const input=form.elements.question;const original=input.value.trim();
+  if(translateOnly&&!original){toast("Enter the text you want to translate.");return}
   if(!original&&!assistantImageData){toast("Enter a question or attach a plant photo.");return}
   const language=$("#assistantLanguage").value;
   const question=translateOnly
