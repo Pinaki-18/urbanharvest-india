@@ -19,7 +19,7 @@ AUTH_COOKIE = "uh_session"
 password_hash = PasswordHash.recommended()
 STATIC = ROOT / "static"
 
-app = FastAPI(title="UrbanHarvest India API", version="0.1.0",
+app = FastAPI(title="UrbanHarvest India API", version="0.2.0",
               description="Browser MVP API for household food-growing plans.")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -294,7 +294,7 @@ def auth_me(request: Request):
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","product":"UrbanHarvest India","version":"0.1.0"}
+    return {"status":"ok","product":"UrbanHarvest India","version":"0.2.0"}
 
 @app.get("/api/crops")
 def crops():
