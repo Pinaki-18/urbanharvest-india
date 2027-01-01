@@ -146,11 +146,40 @@ async function loadHarvests(){
     $("#harvestList").innerHTML=all.length?all.map(h=>`<div class="harvest-entry"><span><b>${escapeHtml(h.crop)}</b><small class="task-meta" style="display:block">${escapeHtml(h.garden)} · ${h.harvest_date}</small></span><strong>${Number(h.quantity_kg).toFixed(2)} kg</strong></div>`).join(""):'<div class="empty">No harvests recorded yet.</div>';
   }catch(e){toast(e.message)}
 }
+let assistantImageData = "";
+let readAssistantAnswers = true;
+$("#assistantImage").addEventListener("change",async e=>{
+  const file=e.target.files?.[0]; assistantImageData="";
+  if(!file){$("#imagePreview").hidden=true;return}
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){toast("Choose a JPG, PNG or WebP image.");e.target.value="";return}
+  if(file.size>5*1024*1024){toast("Choose an image smaller than 5 MB.");e.target.value="";return}
+  const reader=new FileReader();
+  reader.onload=()=>{assistantImageData=String(reader.result||"");$("#imagePreview").innerHTML=`<img src="${assistantImageData}" alt="Selected plant photo"><button type="button" id="removeAssistantImage" class="text-btn">Remove photo</button>`;$("#imagePreview").hidden=false;$("#removeAssistantImage").addEventListener("click",()=>{$("#assistantImage").value="";assistantImageData="";$("#imagePreview").hidden=true;$("#imagePreview").innerHTML=""})};
+  reader.onerror=()=>toast("Could not read this image.");
+  reader.readAsDataURL(file);
+});
+$("#readAloudBtn").addEventListener("click",()=>{readAssistantAnswers=!readAssistantAnswers;$("#readAloudBtn").textContent=readAssistantAnswers?"🔊 Read answers: On":"🔊 Read answers: Off";if(!readAssistantAnswers&&"speechSynthesis" in window)speechSynthesis.cancel()});
+$("#voiceBtn").addEventListener("click",()=>{
+  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SpeechRecognition){toast("Voice input is not supported in this browser. Try Chrome.");return}
+  const recognition=new SpeechRecognition();recognition.lang=({"English":"en-IN","Hindi":"hi-IN","Odia":"or-IN","Bengali":"bn-IN","Telugu":"te-IN","Tamil":"ta-IN","Marathi":"mr-IN","Gujarati":"gu-IN","Kannada":"kn-IN","Malayalam":"ml-IN","Punjabi":"pa-IN"})[$("#assistantLanguage").value]||"en-IN";
+  recognition.interimResults=false;recognition.maxAlternatives=1;
+  recognition.onresult=event=>{$("#chatForm").elements.question.value=event.results[0][0].transcript};
+  recognition.onerror=()=>toast("Voice input could not start. Check microphone permission.");
+  recognition.start();
+});
 $("#chatForm").addEventListener("submit",async e=>{
-  e.preventDefault();const input=e.currentTarget.elements.question;const q=input.value.trim();if(!q)return;
-  const messages=$("#chatMessages");messages.insertAdjacentHTML("beforeend",`<div class="bubble user">${escapeHtml(q)}</div>`);input.value="";
-  try{const result=await api("/api/assistant",{method:"POST",body:JSON.stringify({question:q})});messages.insertAdjacentHTML("beforeend",`<div class="bubble bot">${escapeHtml(result.answer)}<br><small style="color:#839187">${escapeHtml(result.prototype_notice)}</small></div>`);messages.scrollTop=messages.scrollHeight}
-  catch(err){toast(err.message)}
+  e.preventDefault();const input=e.currentTarget.elements.question;const q=input.value.trim();if(!q&&!assistantImageData)return;
+  const messages=$("#chatMessages");messages.insertAdjacentHTML("beforeend",`<div class="bubble user">${escapeHtml(q||"Please inspect this plant photo.")}${assistantImageData?" · 📷 Photo attached":""}</div>`);input.value="";
+  const send=e.currentTarget.querySelector("button[type=submit]");send.disabled=true;send.textContent="Thinking…";
+  try{
+    const result=await api("/api/assistant",{method:"POST",body:JSON.stringify({question:q||"Please inspect this plant and describe visible symptoms, possible causes and safe next steps.",language:$("#assistantLanguage").value,image_data:assistantImageData||null})});
+    messages.insertAdjacentHTML("beforeend",`<div class="bubble bot">${escapeHtml(result.answer).replace(/\n/g,"<br>")}<br><small class="assistant-mode">${escapeHtml(result.mode==="ai"?"AI assistant":"Basic guidance")} · ${escapeHtml(result.prototype_notice)}</small></div>`);
+    if(readAssistantAnswers&&"speechSynthesis" in window){speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(result.answer);const voiceLang=({"English":"en-IN","Hindi":"hi-IN","Odia":"or-IN","Bengali":"bn-IN","Telugu":"te-IN","Tamil":"ta-IN","Marathi":"mr-IN","Gujarati":"gu-IN","Kannada":"kn-IN","Malayalam":"ml-IN","Punjabi":"pa-IN"})[$("#assistantLanguage").value]||"en-IN";utterance.lang=voiceLang;speechSynthesis.speak(utterance)}
+    assistantImageData="";$("#assistantImage").value="";$("#imagePreview").hidden=true;$("#imagePreview").innerHTML="";
+    messages.scrollTop=messages.scrollHeight;
+  }catch(err){toast(err.message)}
+  finally{send.disabled=false;send.textContent="Send"}
 });
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;$("#installBtn").hidden=false});
 $("#installBtn").addEventListener("click",async()=>{if(!deferredInstall){toast("Use your browser menu to install or add to home screen.");return}deferredInstall.prompt();deferredInstall=null;$("#installBtn").hidden=true});
