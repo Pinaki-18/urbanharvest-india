@@ -23,3 +23,16 @@ body.signed-out .auth-screen{display:grid}
 
 /* Ensure hidden auth form stays hidden despite form layout styling */
 [hidden]{display:none!important}
+
+/* Farmer Assistant controls */
+.assistant-tools{display:grid;grid-template-columns:1fr 1.2fr auto auto;gap:10px;align-items:end;padding:16px 0;border-bottom:1px solid var(--line)}
+.assistant-tools label{min-width:0}
+.upload-control input{padding:8px;font-size:11px}
+.upload-control small{font-size:10px;color:var(--muted);font-weight:400}
+.image-preview{display:flex;align-items:center;gap:12px;padding:12px 0}
+.image-preview img{width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.assistant-disclaimer{font-size:10px;line-height:1.5;color:var(--muted);margin:12px 0 0}
+.assistant-mode{display:block;color:#839187;margin-top:6px}
+.chat-form button:disabled{opacity:.6;cursor:wait}
+@media(max-width:700px){.assistant-tools{grid-template-columns:1fr 1fr}.assistant-tools .btn{width:100%}}
+@media(max-width:430px){.assistant-tools{grid-template-columns:1fr}.chat-form{align-items:stretch}.chat-form .btn{padding:10px}}
