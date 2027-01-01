@@ -407,13 +407,18 @@ def call_agriculture_ai(question: str, language: str, image_data: Optional[str])
     if not api_key:
         return None
     model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-    content = [{"type":"text","text":(
-        "You are UrbanHarvest Guide, a practical agriculture assistant for home and small-scale growers in India. "
-        "Give concise, step-by-step, cautious advice. Ask one or two targeted follow-up questions when context is missing. "
-        "Distinguish likely causes from confirmed diagnoses. Never claim certainty from a photo, prescribe hazardous chemical "
-        "use, invent local weather/market data, or advise unsafe rooftop loading. Recommend local agricultural extension "
-        "services for high-risk or unclear cases. Respond in " + language + ". User question: " + question
-    )}]
+    system_prompt = (
+        "You are UrbanHarvest Guide, an agriculture-focused assistant for home and small-scale growers in India. "
+        "Respond in " + language + ". Give practical, concise, step-by-step guidance and ask up to two targeted "
+        "follow-up questions when important context is missing. Distinguish possible causes from confirmed diagnoses; "
+        "never claim certainty from a photo alone. Start with low-risk checks such as soil moisture, drainage, light, "
+        "and visible pest inspection. Do not invent local weather, market, or agronomy facts. Do not provide homemade "
+        "pesticide recipes, unverified chemical concentrations, or fertilizer dosages without knowing the product "
+        "label and relevant growing context. Recommend following the product label and local agricultural extension "
+        "guidance for pesticide or fertilizer use. Warn users to keep children and pets away from treatments and avoid "
+        "unsafe rooftop loading. If evidence is insufficient, say what information or photo is needed."
+    )
+    content = [{"type":"text","text":"User question: " + question}]
     if image_data:
         if not image_data.startswith("data:image/") or ";base64," not in image_data:
             raise HTTPException(400, "Upload a valid image (JPG, PNG or WebP).")
@@ -430,11 +435,11 @@ def call_agriculture_ai(question: str, language: str, image_data: Optional[str])
     body = json.dumps({
         "model": model,
         "messages":[
-            {"role":"system","content":"You are UrbanHarvest Guide. You provide agriculture-focused assistance, not general-purpose chat."},
+            {"role":"system","content":system_prompt},
             {"role":"user","content":content}
         ],
         "temperature":0.3,
-        "max_tokens":700
+        "max_tokens":1100
     }).encode("utf-8")
     api_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1/chat/completions").rstrip("/")
     if not api_url.endswith("/chat/completions"):
