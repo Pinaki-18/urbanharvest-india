@@ -8,7 +8,7 @@ A runnable browser-first prototype based on the uploaded **UrbanHarvest India PR
 - Agriculture-focused AI assistant integration (enabled with an OpenAI-compatible API key); transparent rule-based fallback when no key is configured.
 - Optional plant-photo analysis (JPG, PNG, WebP; 5 MB limit) through a vision-capable model.
 - Browser voice input and spoken answers where the browser supports Web Speech APIs.
-- Multilingual assistant responses including English, Hindi, Odia and other listed Indian languages.
+- Multilingual assistant responses and an explicit translate action for agricultural text, including English, Hindi, Odia and other listed Indian languages.
 - Farm profile form covering site, area, sunlight, water, electricity, household size, budget, time and crop preferences.
 - Rule-based crop suitability suggestions and an illustrative zone allocation.
 - Save farm plans to a local SQLite database.
