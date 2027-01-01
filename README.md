@@ -4,7 +4,11 @@ A runnable browser-first prototype based on the uploaded **UrbanHarvest India PR
 
 ## What is included
 
-- Responsive browser UI with Dashboard, Smart Farm Designer, Tasks, Harvest Log and Farm Assistant.
+- Responsive browser UI with Dashboard, Smart Farm Designer, Tasks, Harvest Log and Farmer Assistant.
+- Agriculture-focused AI assistant integration (enabled with an OpenAI-compatible API key); transparent rule-based fallback when no key is configured.
+- Optional plant-photo analysis (JPG, PNG, WebP; 5 MB limit) through a vision-capable model.
+- Browser voice input and spoken answers where the browser supports Web Speech APIs.
+- Multilingual assistant responses including English, Hindi, Odia and other listed Indian languages.
 - Farm profile form covering site, area, sunlight, water, electricity, household size, budget, time and crop preferences.
 - Rule-based crop suitability suggestions and an illustrative zone allocation.
 - Save farm plans to a local SQLite database.
@@ -36,14 +40,26 @@ Then open http://127.0.0.1:8000.
 This is a **testable MVP foundation**, not a production launch build.
 
 - Crop recommendations are deterministic demo rules using a small sample crop catalogue. They are not a validated agronomy model.
-- The assistant is rule-based; no external LLM or trained plant-disease model is connected.
-- The photo diagnosis, IoT, irrigation control, partner installation, payment, marketplace and aquaponics functions are not implemented.
+- Without `OPENAI_API_KEY`, the assistant falls back to limited deterministic guidance. Add the key in Render Environment to enable AI responses and image analysis.
+- AI photo analysis is an advisory visual assessment, not a confirmed plant-disease diagnosis. A vision-capable model must be configured; validate high-impact advice with local agricultural experts.
+- Browser voice input depends on Web Speech API support and microphone permission. Spoken answers depend on the browser's speech synthesis voices. Availability varies by browser and language.
+- IoT, irrigation control, partner installation, payment, marketplace and aquaponics functions are not implemented.
 - The area layout is illustrative and is not a construction drawing or structural approval.
 - Rooftop load, waterproofing, drainage, electrical safety and tank installation must be reviewed by qualified professionals.
 - Aquaculture/fish/prawn stocking is intentionally excluded from the MVP.
 - SQLite is used for easy local testing. The PRD's production architecture calls for PostgreSQL/PostGIS, object storage, Redis/time-series data and additional services.
 - The web app is responsive and has a basic PWA install shell. It is **not yet a Play Store or Apple App Store native application**. The PRD specifies Flutter mobile clients; those should be built against the same API after the browser MVP is validated.
 - No real AI API key is required to run this prototype.
+
+## Enable the AI Farmer Assistant
+
+Set these environment variables in Render (or your local environment):
+
+- `OPENAI_API_KEY` — required to enable live AI responses and photo analysis.
+- `OPENAI_MODEL` — optional; defaults to `gpt-4o-mini`. Choose a model that supports image input for photo analysis.
+- `OPENAI_BASE_URL` — optional; defaults to the OpenAI Chat Completions endpoint. Use only a trusted compatible provider.
+
+Do not put API keys in frontend JavaScript or commit them to GitHub. The browser sends questions and an optional compressed-size-limited image to FastAPI; the provider key remains server-side. The assistant's language selector controls the language of its response. Voice features use browser-native APIs and do not require a separate voice API key.
 
 ## Data
 
