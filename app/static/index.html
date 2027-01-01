@@ -118,8 +118,20 @@
   </section>
 
   <section id="view-assistant" class="view">
-    <div class="page-heading"><p class="eyebrow">GROWING SUPPORT</p><h1>Ask the farm assistant</h1><p>Get basic guidance for common growing questions. This demo uses transparent rule-based responses.</p></div>
-    <div class="assistant-shell panel"><div class="assistant-intro"><div class="assistant-avatar">🌱</div><div><b>UrbanHarvest Guide</b><small>Prototype assistant · Not a professional diagnosis</small></div></div><div id="chatMessages" class="chat-messages"><div class="bubble bot">Hi! Ask me about watering, rooftop safety or a plant problem. I will explain when the prototype cannot give a reliable answer.</div></div><form id="chatForm" class="chat-form"><input name="question" placeholder="e.g. My tomato leaves are turning yellow..." required><button class="btn primary">Send</button></form></div>
+    <div class="page-heading"><p class="eyebrow">GROWING SUPPORT</p><h1>Ask the farm assistant</h1><p>Practical crop guidance, troubleshooting and photo-assisted plant support.</p></div>
+    <div class="assistant-shell panel">
+      <div class="assistant-intro"><div class="assistant-avatar">🌱</div><div><b>UrbanHarvest Guide</b><small>Agriculture-focused assistant · Not a substitute for local expert diagnosis</small></div></div>
+      <div class="assistant-tools">
+        <label>Response language<select id="assistantLanguage"><option>English</option><option>Hindi</option><option>Odia</option><option>Bengali</option><option>Telugu</option><option>Tamil</option><option>Marathi</option><option>Gujarati</option><option>Kannada</option><option>Malayalam</option><option>Punjabi</option></select></label>
+        <label class="upload-control">Add plant photo<input id="assistantImage" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG or WebP · up to 5 MB</small></label>
+        <button type="button" class="btn secondary" id="voiceBtn" title="Speak your question">🎙 Speak</button>
+        <button type="button" class="btn secondary" id="readAloudBtn">🔊 Read answers</button>
+      </div>
+      <div id="imagePreview" class="image-preview" hidden></div>
+      <div id="chatMessages" class="chat-messages"><div class="bubble bot">Hi! Tell me what you are growing and what you need help with. You can also attach a clear plant photo or use voice input.</div></div>
+      <form id="chatForm" class="chat-form"><input name="question" placeholder="e.g. My tomato leaves are turning yellow..." required><button class="btn primary" type="submit">Send</button></form>
+      <p class="assistant-disclaimer">For safety, AI suggestions are not confirmed diagnoses. Verify pesticide, disease and structural advice with a qualified local source.</p>
+    </div>
   </section>
 </main>
 <footer><span>🌱 UrbanHarvest India</span><span>Grow your own food. Naturally. Effortlessly.</span><span class="muted">Prototype v0.1</span></footer>
