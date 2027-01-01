@@ -462,4 +462,6 @@ def assistant(payload: AssistantInput):
         return {"answer":answer, "mode":"ai", "prototype_notice":"AI-generated agricultural guidance; verify important decisions with a qualified local expert."}
     if payload.image_data:
         raise HTTPException(503, "Photo analysis requires OPENAI_API_KEY. Add it to Render Environment to enable AI image analysis.")
-    return {"answer":rule_based_assistant(question), "mode":"rules", "prototype_notice":"Limited rule-based guidance is active. Add OPENAI_API_KEY in Render to enable interactive AI."}
+    if payload.language != "English" or question.lower().startswith("translate the following text"):
+        raise HTTPException(503, "Multilingual replies and translation require OPENAI_API_KEY. Add it to Render Environment to enable this feature.")
+    return {"answer":rule_based_assistant(question), "mode":"rules", "prototype_notice":"Limited English rule-based guidance is active. Add OPENAI_API_KEY in Render to enable AI, translation and image analysis."}
